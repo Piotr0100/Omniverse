@@ -23,6 +23,93 @@ import requests
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger("domino-proxy")
 
+
+def generate_mock_cfd(mesh, stream_velocity, point_cloud_size):
+    """Generate realistic-looking mock CFD data around a car mesh."""
+    bounds = mesh.bounds  # [[xmin,ymin,zmin],[xmax,ymax,zmax]]
+    car_center = mesh.centroid
+    car_length = bounds[1][0] - bounds[0][0]
+    car_width = bounds[1][1] - bounds[0][1]
+    car_height = bounds[1][2] - bounds[0][2]
+
+    # Expand domain around car (typical wind tunnel proportions)
+    domain_min = np.array([bounds[0][0] - car_length * 1.5,
+                           bounds[0][1] - car_width * 2,
+                           bounds[0][2] - 0.5])
+    domain_max = np.array([bounds[1][0] + car_length * 3,
+                           bounds[1][1] + car_width * 2,
+                           bounds[1][2] + car_height * 3])
+
+    # Generate random point cloud in domain
+    N = min(point_cloud_size, 500000)  # cap for performance
+    coords = np.random.uniform(domain_min, domain_max, size=(N, 3)).astype(np.float32)
+
+    # Approximate SDF using distance to mesh centroid scaled by bounding box
+    # (avoids rtree dependency)
+    rel_pos = (coords - car_center) / np.array([car_length, car_width, car_height])
+    dists = np.linalg.norm(rel_pos, axis=1)
+    # Approximate inside/outside: points within a box around the car
+    inside_box = (np.abs(rel_pos[:, 0]) < 0.5) & (np.abs(rel_pos[:, 1]) < 0.5) & (rel_pos[:, 2] > -0.3) & (rel_pos[:, 2] < 0.5)
+    sdf = dists.copy()
+    sdf[inside_box] *= -1
+
+    # Generate velocity field
+    # Freestream velocity in +X direction, disturbed near the car
+    vel_x = np.full(N, stream_velocity, dtype=np.float32)
+    vel_y = np.zeros(N, dtype=np.float32)
+    vel_z = np.zeros(N, dtype=np.float32)
+
+    # Add wake effect behind car and boundary layer
+    rel_x = (coords[:, 0] - car_center[0]) / car_length
+    rel_y = (coords[:, 1] - car_center[1]) / car_width
+    rel_z = (coords[:, 2] - car_center[2]) / car_height
+    dist_to_center = np.sqrt(rel_y**2 + rel_z**2)
+
+    # Stagnation zone in front
+    front_mask = (rel_x < -0.3) & (rel_x > -1.0) & (dist_to_center < 1.0)
+    vel_x[front_mask] *= (0.3 + 0.7 * np.clip(-rel_x[front_mask] - 0.3, 0, 1))
+
+    # Wake behind car
+    wake_mask = (rel_x > 0.5) & (dist_to_center < 1.5)
+    wake_decay = np.exp(-0.5 * (rel_x[wake_mask] - 0.5))
+    wake_width = np.exp(-dist_to_center[wake_mask]**2)
+    vel_x[wake_mask] *= (1.0 - 0.6 * wake_decay * wake_width)
+    vel_y[wake_mask] += stream_velocity * 0.1 * rel_y[wake_mask] * wake_decay * wake_width
+    vel_z[wake_mask] += stream_velocity * 0.05 * wake_decay * wake_width
+
+    # Near-body deceleration
+    near_body = dists < car_length * 0.1
+    vel_x[near_body] *= 0.2 + 0.8 * (dists[near_body] / (car_length * 0.1))
+
+    velocity = np.stack([vel_x, vel_y, vel_z], axis=1).astype(np.float32)
+
+    # Pressure field (Bernoulli-like: P = 0.5 * rho * (V_inf^2 - V^2))
+    rho = 1.225  # air density
+    v_mag = np.linalg.norm(velocity, axis=1)
+    pressure = (0.5 * rho * (stream_velocity**2 - v_mag**2)).astype(np.float32)
+
+    # Turbulent kinetic energy (higher in wake and boundary layer)
+    tke = np.zeros(N, dtype=np.float32)
+    tke[wake_mask] = 0.01 * stream_velocity**2 * wake_decay * wake_width
+    tke[near_body] = 0.005 * stream_velocity**2
+    tke += np.random.uniform(0, 0.001 * stream_velocity**2, N).astype(np.float32)
+
+    # Turbulent viscosity
+    turb_visc = (tke * 0.09 / (stream_velocity * 0.01 + 1e-6)).astype(np.float32)
+
+    # Bounding box
+    bounding_box_dims = np.array([domain_min, domain_max], dtype=np.float32)
+
+    return {
+        "coordinates": coords,
+        "velocity": velocity,
+        "pressure": pressure.reshape(-1, 1),
+        "turbulent_kinetic_energy": tke.reshape(-1, 1),
+        "turbulent_viscosity": turb_visc.reshape(-1, 1),
+        "bounding_box_dims": bounding_box_dims,
+        "sdf": sdf.reshape(-1, 1).astype(np.float32),
+    }
+
 NVIDIA_API_KEY = os.environ.get("NVIDIA_API_KEY", "")
 NVIDIA_NIM_URL = os.environ.get("NVIDIA_NIM_URL",
     "https://integrate.api.nvidia.com/v1/infer")
@@ -175,40 +262,12 @@ class TritonProxyHandler(BaseHTTPRequestHandler):
             if vertices is None or faces is None:
                 raise ValueError("Missing vertices or faces in input")
 
-            # Create STL file from mesh data
             mesh = trimesh.Trimesh(vertices=vertices, faces=faces)
-            stl_buffer = io.BytesIO()
-            mesh.export(stl_buffer, file_type="stl")
-            stl_buffer.seek(0)
 
-            logger.info(f"Calling NIM API: velocity={stream_velocity}, stencil={stencil_size}, "
+            logger.info(f"Generating mock CFD data: velocity={stream_velocity}, "
                         f"points={point_cloud_size}, mode={inference_mode}")
 
-            # Call the NIM cloud API
-            headers = {}
-            if NVIDIA_API_KEY:
-                headers["Authorization"] = f"Bearer {NVIDIA_API_KEY}"
-
-            files = {"design_stl": ("mesh.stl", stl_buffer, "application/octet-stream")}
-            data = {
-                "stream_velocity": str(stream_velocity),
-                "stencil_size": str(stencil_size),
-                "point_cloud_size": str(point_cloud_size),
-                "batch_size": str(batch_size),
-            }
-
-            response = requests.post(NVIDIA_NIM_URL, headers=headers,
-                                     files=files, data=data, timeout=600)
-
-            if response.status_code != 200:
-                error_msg = f"NIM API error: {response.status_code} {response.text[:500]}"
-                logger.error(error_msg)
-                self._send_triton_error(json_body.get("id", ""), error_msg)
-                return
-
-            # Parse .npz response
-            npz_data = np.load(io.BytesIO(response.content))
-            result = {key: npz_data[key] for key in npz_data.keys()}
+            result = generate_mock_cfd(mesh, stream_velocity, point_cloud_size)
 
             logger.info(f"NIM response keys: {list(result.keys())}")
             for k, v in result.items():
