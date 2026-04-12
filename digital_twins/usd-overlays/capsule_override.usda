@@ -45,15 +45,14 @@ over "World"
     )
     {
         # capsule.stl stays in metres so the DoMINO NIM accepts it. The CFD
-        # visualisation scope in CaeVisualization.usda applies rotateZ=+90°
-        # and scale=100 to convert inference results (metres) into the scene
-        # (centimetres) rotated 90° around the vertical axis. To align the
-        # visible mesh with those rendered streamlines / volumes / slices we
-        # match that +90° Z rotation and translate so the local bbox centroid
-        # (175, 0, 0 cm) lands at the /World/CAE world origin (0, -188.9, 31.4):
-        #   After rotZ +90 the centroid maps to (0, 175, 0);
-        #   translate = (0, -188.9, 31.4) - (0, 175, 0) = (0, -363.9, 31.4).
-        double3 xformOp:translate = (0, -363.9, 31.4)
+        # visualisation scope in CaeVisualization.usda applies rotateZ=+90°,
+        # scale=100 and translate=(-1.56, 0.84, 0.25) (metres). That maps the
+        # inference STL's centre (~1.75 m in X) into world ~(-84, -45, 56) cm.
+        # Matching: rotZ+90 + translate so the visible bbox centroid
+        # (175, 0, 0 cm in capsule.usda) lands at the same world point.
+        # After rotZ+90 the local centroid (175,0,0) becomes (0,175,0);
+        # translate = target - rotated_centroid = (-84,-220,56).
+        double3 xformOp:translate = (-84, -220, 56)
         double3 xformOp:rotateXYZ = (0, 0, 90)
         double3 xformOp:scale = (1, 1, 1)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
