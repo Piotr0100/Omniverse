@@ -1,16 +1,28 @@
 #usda 1.0
 # ============================================================================
-# reentry_scene.usda — Step 1: barest possible scene.
+# world_rtwt_minimal.usda — re-entry root scene (NO car, NO wind-tunnel).
 #
-# Just a capsule at world origin + one light + one camera. No CFD, no
-# windtunnel, no car. This file is bind-mounted over the upstream
-# world_rtwt_minimal.usda so the Kit app loads it as the root stage.
+# Sublayers:
+#   capsule_override.usda  — all our additions: capsule, camera, lights,
+#                            CAE transform override, Seeds scale reset.
+#   CaeVisualization.usda  — NVIDIA-provided CFD visualisation plumbing
+#                            (Streamlines, Slices, Volumes, Flow) plus the
+#                            Inference + Control sublayers it pulls in.
+#
+# We deliberately DO NOT sublayer world_rtwt_Main_v1.usda (that's the car +
+# windtunnel demo content). We accept the controller warnings about the
+# missing /World/Flow_CFD/* prims — that's the Omniverse Flow particle
+# system used by the smoke mode, not needed for blunt-body shock work.
 # ============================================================================
 
 (
     defaultPrim = "World"
     metersPerUnit = 0.01
     upAxis = "Z"
+    subLayers = [
+        @./capsule_override.usda@,
+        @./CaeVisualization.usda@
+    ]
     customLayerData = {
         dictionary cameraSettings = {
             string boundCamera = "/World/ReentryCam"
@@ -20,49 +32,4 @@
 
 def Xform "World"
 {
-    # ---- Capsule, centred on world origin, heat shield at world -X. ----
-    # capsule.usda bbox: (-30, -172, -172) .. (380, 172, 171) cm,
-    # centroid ≈ (175, 0, 0). Translate by -centroid to zero it.
-    def Xform "HypersonicCapsule" (
-        kind = "component"
-    )
-    {
-        double3 xformOp:translate = (-175, 0, 0)
-        double3 xformOp:rotateXYZ = (0, 0, 0)
-        double3 xformOp:scale     = (1, 1, 1)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
-
-        def "CapsuleMesh" (
-            prepend references = @./capsule.usda@
-        )
-        {
-        }
-    }
-
-    # ---- Re-entry camera. Pure side view for Step 1: eye at world -Y,
-    # looking in +Y direction at origin. Camera local -Z points to world +Y,
-    # which needs rotX(+90°) starting from the USD default pose.
-    def Camera "ReentryCam"
-    {
-        float2 clippingRange      = (1, 100000)
-        float  focalLength        = 35
-        float  focusDistance      = 1200
-        float  fStop              = 0
-        float  horizontalAperture = 40
-        float  verticalAperture   = 22.5
-
-        double3 xformOp:translate = (0, -1200, 100)
-        double3 xformOp:rotateXYZ = (90, 0, 0)
-        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
-    }
-
-    # ---- Single fill light so the capsule is readable against black. ----
-    def DistantLight "SunRim"
-    {
-        color3f inputs:color      = (1.0, 0.95, 0.80)
-        float   inputs:intensity  = 3000
-        float   inputs:angle      = 2
-        double3 xformOp:rotateXYZ = (-20, 0, 30)
-        uniform token[] xformOpOrder = ["xformOp:rotateXYZ"]
-    }
 }
