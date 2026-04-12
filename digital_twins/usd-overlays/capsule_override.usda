@@ -44,15 +44,14 @@ over "World"
         kind = "component"
     )
     {
-        # Rotate capsule 90° left around the vertical (Z, upAxis) axis to align
-        # with the invisible inference mesh whose Curve Trace streamlines trail
-        # downstream correctly.
-        # After rotZ(+90): local (x,y,z) → world (-y, x, z), so bbox centroid
-        # (208, 0.1, 7) ends up at (-0.1, 208, 7) local-after-rot. Translate is
-        # picked to land that centroid at /World/CAE origin (0, -188.9, 31.4):
-        # translate = (0, -188.9, 31.4) - (-0.1, 208, 7) = (0.1, -396.9, 24.4).
-        double3 xformOp:translate = (0.1, -396.9, 24.4)
-        double3 xformOp:rotateXYZ = (0, 0, 90)
+        # capsule.stl was rewritten from meters to centimeters (vertices * 100),
+        # so it now shares the scale of capsule.usda (the visible mesh). The
+        # inference mesh and the rendered mesh are therefore the SAME geometry
+        # in the SAME scale/orientation, just read through different formats.
+        # With that in place the original "no-rotation near the car's spot"
+        # translate is enough — no more compensation hacks.
+        double3 xformOp:translate = (0, -190, 50)
+        double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
