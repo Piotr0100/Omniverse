@@ -10,6 +10,36 @@ over "World"
         token visibility = "invisible"
     }
 
+    over "windTunnelEnv"
+    {
+        token visibility = "invisible"
+    }
+
+    def DomeLight "SpaceDome"
+    {
+        color3f inputs:color     = (0.01, 0.01, 0.015)
+        float   inputs:intensity = 300
+        bool    inputs:normalize = 0
+    }
+
+    def DistantLight "SunRim"
+    {
+        color3f inputs:color      = (1.0, 0.95, 0.80)
+        float   inputs:intensity  = 3000
+        float   inputs:angle      = 2
+        double3 xformOp:rotateXYZ = (-20, 0, 30)
+        uniform token[] xformOpOrder = ["xformOp:rotateXYZ"]
+    }
+
+    def DistantLight "EarthBounce"
+    {
+        color3f inputs:color      = (0.25, 0.35, 0.55)
+        float   inputs:intensity  = 400
+        float   inputs:angle      = 20
+        double3 xformOp:rotateXYZ = (120, 0, 0)
+        uniform token[] xformOpOrder = ["xformOp:rotateXYZ"]
+    }
+
     def Xform "HypersonicCapsule" (
         kind = "component"
     )
@@ -23,6 +53,37 @@ over "World"
             prepend references = @./capsule.usda@
         )
         {
+            over "Body" (
+                prepend apiSchemas = ["MaterialBindingAPI"]
+            )
+            {
+                rel material:binding = </World/HypersonicCapsule/Looks/HeatShieldPlasma>
+            }
+        }
+
+        def Scope "Looks"
+        {
+            def Material "HeatShieldPlasma"
+            {
+                token outputs:mdl:displacement.connect = </World/HypersonicCapsule/Looks/HeatShieldPlasma/Shader.outputs:out>
+                token outputs:mdl:surface.connect      = </World/HypersonicCapsule/Looks/HeatShieldPlasma/Shader.outputs:out>
+                token outputs:mdl:volume.connect       = </World/HypersonicCapsule/Looks/HeatShieldPlasma/Shader.outputs:out>
+
+                def Shader "Shader"
+                {
+                    uniform token info:implementationSource = "sourceAsset"
+                    uniform asset  info:mdl:sourceAsset     = @OmniPBR.mdl@
+                    uniform token  info:mdl:sourceAsset:subIdentifier = "OmniPBR"
+
+                    color3f inputs:diffuse_color_constant        = (0.04, 0.04, 0.05)
+                    float   inputs:reflection_roughness_constant = 0.45
+                    float   inputs:metallic_constant             = 0.0
+
+                    color3f inputs:emissive_color                = (1.0, 0.55, 0.18)
+                    float   inputs:emissive_intensity            = 15000
+                    bool    inputs:enable_emission               = 1
+                }
+            }
         }
     }
 }
