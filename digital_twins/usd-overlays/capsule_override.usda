@@ -44,14 +44,15 @@ over "World"
         kind = "component"
     )
     {
-        # capsule.stl's long axis is local X (bbox -30..380 cm). Heat shield is at
-        # local -X (analysed by vertex density: ~1440 verts near the -X face vs
-        # ~648 near +X). Flow is world +X (emitters at world -X), so rotation
-        # (0,0,0) naturally aligns heat-shield with the oncoming flow.
-        # Translate is picked so the capsule centroid (local 208, 0.1, 7) lands at
-        # the default viewport camera target (-89, 124, 21): translate = target - centroid.
-        double3 xformOp:translate = (-297, 124, 14)
-        double3 xformOp:rotateXYZ = (0, 0, 0)
+        # Rotate capsule 90° left around the vertical (Z, upAxis) axis to align
+        # with the invisible inference mesh whose Curve Trace streamlines trail
+        # downstream correctly.
+        # After rotZ(+90): local (x,y,z) → world (-y, x, z), so bbox centroid
+        # (208, 0.1, 7) ends up at (-0.1, 208, 7) local-after-rot. Translate is
+        # picked to land that centroid at /World/CAE origin (0, -188.9, 31.4):
+        # translate = (0, -188.9, 31.4) - (-0.1, 208, 7) = (0.1, -396.9, 24.4).
+        double3 xformOp:translate = (0.1, -396.9, 24.4)
+        double3 xformOp:rotateXYZ = (0, 0, 90)
         double3 xformOp:scale = (1, 1, 1)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
