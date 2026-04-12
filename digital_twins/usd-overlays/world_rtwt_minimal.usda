@@ -1,0 +1,168 @@
+#usda 1.0
+(
+    customLayerData = {
+        dictionary cameraSettings = {
+            dictionary Front = {
+                double3 position = (50000, 0, 0)
+                double radius = 500
+            }
+            dictionary Perspective = {
+                double3 position = (385.59109341719056, -832.4487128692798, 221.66183329087943)
+                double3 target = (-89.70371510096635, 124.80427907997068, 21.798610558176563)
+            }
+            dictionary Right = {
+                double3 position = (0, -50000, 0)
+                double radius = 500
+            }
+            dictionary Top = {
+                double3 position = (0, 0, 50000)
+                double radius = 500
+            }
+            string boundCamera = "/World/InteractiveCams/demoCam01/Camera"
+        }
+    }
+
+    defaultPrim = "World"
+    subLayers = [
+        @./capsule_override.usda@,
+        @./world_rtwt_Main_v1.usda@,
+        @./CaeVisualization.usda@
+    ]
+    upAxis = "Z"
+)
+
+def "World"
+{
+    over "Flow_CFD" (
+        active = true
+    )
+    {
+        over "CFDResults"
+        {
+            over "VDB" (
+                active = false
+            )
+            {
+            }
+
+            over "KillBoxBack"
+            {
+                token visibility = "invisible"
+            }
+
+            over "KillBoxFloor"
+            {
+                token visibility = "invisible"
+            }
+
+            over "AllocateBox"
+            {
+                token visibility = "invisible"
+            }
+
+            over "SDFDebug" (
+                active = false
+            )
+            {
+            }
+
+            over "SliderBounds"
+            {
+            }
+        
+            over "FlowLineProbes"
+            {
+                token visibility = "invisible"
+                double3 xformOp:translate = (-2.5052778689973536, -356.08212152872244, 19.630867490669583)
+
+                over "Xform"
+                {
+                    double3 xformOp:translate = (0, -0.37472433883914236, 0.9271362736305638)
+                }
+            }
+
+            over "flowRender"
+            {
+                over "rayMarch"
+                {
+                    float colormapXMax = 45
+                    float colormapXMin = 0
+                }
+            }
+
+            over "flowOffscreen"
+            {
+                over "shadow"
+                {
+                    float colormapXMax = 45
+                    float colormapXMin = 0
+                }
+            }
+
+            over "flowSimulate"
+            {
+                bool forceClear = 1
+                bool forceDisableEmitters = 1
+                bool forceSimulate = 0
+            }
+        }
+    }
+
+    over "IndeX" (
+        active = false
+    )
+    {
+    }
+
+    over "Streamlines" (
+        active = false
+    )
+    {
+    }
+
+    over "CAE"
+    {
+        double3 xformOp:translate = (0, -188.90000281482935, 31.40000046789646)
+
+        over "Streamlines"
+        {
+            token visibility = "invisible"
+
+            over "Seeds"
+            {
+                float3 xformOp:scale = (0.1, 0.1, 0.1)
+                double3 xformOp:translate = (-1.5125398027610828, -0.0009499788284301758, 0.6648850440979004)
+            }
+
+            over "Curves"
+            {
+                uniform float omni:cae:warp:streamlines:width = 0.015
+            }
+        }
+
+        over "Flow"
+        {
+            token visibility = "inherited"
+
+            over "VelocityMagnitude"
+            {
+                float coupleRateSmoke = 0
+                float coupleRateVelocity = 1200
+                bool enabled = 1
+                uniform int omni:cae:flow:emitter:maxResolution = 256
+                float velocityScale = 9
+            }
+
+            over "Pressure"
+            {
+                bool enabled = 0
+            }
+        }
+    }
+
+    over "Control"
+    {
+        uniform string omni:rtwt:service:camera = "/World/InteractiveCams/demoCam01"
+    }
+}
+

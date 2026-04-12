@@ -1,0 +1,9 @@
+services:
+  kit:
+    environment:
+      STL_PATH_FORMAT: /home/ubuntu/usd/capsule.stl
+    volumes:
+      - /home/shadeform/digital_twins/usd-overlays/capsule.stl:/home/ubuntu/usd/capsule.stl:ro
+      - /home/shadeform/digital_twins/usd-overlays/capsule.usda:/home/ubuntu/usd/capsule.usda:ro
+      - /home/shadeform/digital_twins/usd-overlays/capsule_override.usda:/home/ubuntu/usd/capsule_override.usda:ro
+      - /home/shadeform/digital_twins/usd-overlays/world_rtwt_minimal.usda:/home/ubuntu/usd/world_rtwt_minimal.usda:ro
