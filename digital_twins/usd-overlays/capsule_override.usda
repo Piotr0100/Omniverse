@@ -44,14 +44,17 @@ over "World"
         kind = "component"
     )
     {
-        # capsule.stl was rewritten from meters to centimeters (vertices * 100),
-        # so it now shares the scale of capsule.usda (the visible mesh). The
-        # inference mesh and the rendered mesh are therefore the SAME geometry
-        # in the SAME scale/orientation, just read through different formats.
-        # With that in place the original "no-rotation near the car's spot"
-        # translate is enough — no more compensation hacks.
-        double3 xformOp:translate = (0, -190, 50)
-        double3 xformOp:rotateXYZ = (0, 0, 0)
+        # capsule.stl stays in metres so the DoMINO NIM accepts it. The CFD
+        # visualisation scope in CaeVisualization.usda applies rotateZ=+90°
+        # and scale=100 to convert inference results (metres) into the scene
+        # (centimetres) rotated 90° around the vertical axis. To align the
+        # visible mesh with those rendered streamlines / volumes / slices we
+        # match that +90° Z rotation and translate so the local bbox centroid
+        # (175, 0, 0 cm) lands at the /World/CAE world origin (0, -188.9, 31.4):
+        #   After rotZ +90 the centroid maps to (0, 175, 0);
+        #   translate = (0, -188.9, 31.4) - (0, 175, 0) = (0, -363.9, 31.4).
+        double3 xformOp:translate = (0, -363.9, 31.4)
+        double3 xformOp:rotateXYZ = (0, 0, 90)
         double3 xformOp:scale = (1, 1, 1)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
 
