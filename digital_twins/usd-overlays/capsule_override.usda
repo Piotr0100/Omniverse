@@ -44,7 +44,13 @@ over "World"
         kind = "component"
     )
     {
-        double3 xformOp:translate = (0, -190, 50)
+        # capsule.stl's long axis is local X (bbox -30..380 cm). Heat shield is at
+        # local -X (analysed by vertex density: ~1440 verts near the -X face vs
+        # ~648 near +X). Flow is world +X (emitters at world -X), so rotation
+        # (0,0,0) naturally aligns heat-shield with the oncoming flow.
+        # Translate is picked so the capsule centroid (local 208, 0.1, 7) lands at
+        # the default viewport camera target (-89, 124, 21): translate = target - centroid.
+        double3 xformOp:translate = (-297, 124, 14)
         double3 xformOp:rotateXYZ = (0, 0, 0)
         double3 xformOp:scale = (1, 1, 1)
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
@@ -53,35 +59,95 @@ over "World"
             prepend references = @./capsule.usda@
         )
         {
-            over "Body" (
-                prepend apiSchemas = ["MaterialBindingAPI"]
-            )
+        }
+    }
+
+    over "CAE"
+    {
+        over "Volumes"
+        {
+            over "VelocityMagnitude"
             {
-                rel material:binding = </World/HypersonicCapsule/Looks/HeatShieldPlasma>
+                over "Material"
+                {
+                    over "Colormap"
+                    {
+                        float4[] rgbaPoints = [
+                            (0.001462, 0.000466, 0.013866, 0.00),
+                            (0.106, 0.047, 0.255, 0.02),
+                            (0.290, 0.047, 0.420, 0.04),
+                            (0.471, 0.110, 0.427, 0.07),
+                            (0.647, 0.173, 0.376, 0.10),
+                            (0.812, 0.267, 0.275, 0.15),
+                            (0.929, 0.412, 0.145, 0.22),
+                            (0.988, 0.710, 0.098, 0.40),
+                            (0.988, 0.998, 0.645, 0.70)
+                        ]
+                    }
+                }
+            }
+            over "Pressure"
+            {
+                over "Material"
+                {
+                    over "Colormap"
+                    {
+                        float4[] rgbaPoints = [
+                            (0.050, 0.030, 0.528, 0.00),
+                            (0.287, 0.011, 0.627, 0.05),
+                            (0.475, 0.086, 0.609, 0.10),
+                            (0.665, 0.204, 0.510, 0.15),
+                            (0.822, 0.348, 0.394, 0.22),
+                            (0.928, 0.509, 0.269, 0.32),
+                            (0.981, 0.686, 0.161, 0.48),
+                            (0.988, 0.874, 0.229, 0.70),
+                            (0.940, 0.975, 0.131, 0.90)
+                        ]
+                    }
+                }
             }
         }
 
-        def Scope "Looks"
+        over "Slices"
         {
-            def Material "HeatShieldPlasma"
+            over "VelocityMagnitude"
             {
-                token outputs:mdl:displacement.connect = </World/HypersonicCapsule/Looks/HeatShieldPlasma/Shader.outputs:out>
-                token outputs:mdl:surface.connect      = </World/HypersonicCapsule/Looks/HeatShieldPlasma/Shader.outputs:out>
-                token outputs:mdl:volume.connect       = </World/HypersonicCapsule/Looks/HeatShieldPlasma/Shader.outputs:out>
-
-                def Shader "Shader"
+                over "Material"
                 {
-                    uniform token info:implementationSource = "sourceAsset"
-                    uniform asset  info:mdl:sourceAsset     = @OmniPBR.mdl@
-                    uniform token  info:mdl:sourceAsset:subIdentifier = "OmniPBR"
-
-                    color3f inputs:diffuse_color_constant        = (0.04, 0.04, 0.05)
-                    float   inputs:reflection_roughness_constant = 0.45
-                    float   inputs:metallic_constant             = 0.0
-
-                    color3f inputs:emissive_color                = (1.0, 0.55, 0.18)
-                    float   inputs:emissive_intensity            = 15000
-                    bool    inputs:enable_emission               = 1
+                    over "Colormap"
+                    {
+                        float4[] rgbaPoints = [
+                            (0.001462, 0.000466, 0.013866, 1),
+                            (0.106, 0.047, 0.255, 1),
+                            (0.290, 0.047, 0.420, 1),
+                            (0.471, 0.110, 0.427, 1),
+                            (0.647, 0.173, 0.376, 1),
+                            (0.812, 0.267, 0.275, 1),
+                            (0.929, 0.412, 0.145, 1),
+                            (0.988, 0.710, 0.098, 1),
+                            (0.988, 0.998, 0.645, 1)
+                        ]
+                    }
+                }
+            }
+            over "Pressure"
+            {
+                over "Material"
+                {
+                    over "Colormap"
+                    {
+                        float4[] rgbaPoints = [
+                            (0.050, 0.030, 0.528, 1),
+                            (0.287, 0.011, 0.627, 1),
+                            (0.475, 0.086, 0.609, 1),
+                            (0.665, 0.204, 0.510, 1),
+                            (0.822, 0.348, 0.394, 1),
+                            (0.928, 0.509, 0.269, 1),
+                            (0.981, 0.686, 0.161, 1),
+                            (0.988, 0.874, 0.229, 1),
+                            (0.940, 0.975, 0.131, 1)
+                        ]
+                    }
                 }
             }
         }
