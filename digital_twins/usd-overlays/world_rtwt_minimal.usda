@@ -1,121 +1,68 @@
 #usda 1.0
+# ============================================================================
+# reentry_scene.usda — Step 1: barest possible scene.
+#
+# Just a capsule at world origin + one light + one camera. No CFD, no
+# windtunnel, no car. This file is bind-mounted over the upstream
+# world_rtwt_minimal.usda so the Kit app loads it as the root stage.
+# ============================================================================
+
 (
+    defaultPrim = "World"
+    metersPerUnit = 0.01
+    upAxis = "Z"
     customLayerData = {
         dictionary cameraSettings = {
-            dictionary Front = {
-                double3 position = (50000, 0, 0)
-                double radius = 500
-            }
-            dictionary Perspective = {
-                double3 position = (-800, 500, 300)
-                double3 target = (0, 0, 0)
-            }
-            dictionary Right = {
-                double3 position = (0, -50000, 0)
-                double radius = 500
-            }
-            dictionary Top = {
-                double3 position = (0, 0, 50000)
-                double radius = 500
-            }
-            string boundCamera = "/World/InteractiveCams/demoCam01/Camera"
+            string boundCamera = "/World/ReentryCam"
         }
     }
-
-    defaultPrim = "World"
-    subLayers = [
-        @./capsule_override.usda@,
-        @./world_rtwt_Main_v1.usda@,
-        @./CaeVisualization.usda@
-    ]
-    upAxis = "Z"
 )
 
-def "World"
+def Xform "World"
 {
-    over "Flow_CFD" (
-        active = true
+    # ---- Capsule, centred on world origin, heat shield at world -X. ----
+    # capsule.usda bbox: (-30, -172, -172) .. (380, 172, 171) cm,
+    # centroid ≈ (175, 0, 0). Translate by -centroid to zero it.
+    def Xform "HypersonicCapsule" (
+        kind = "component"
     )
     {
-        over "CFDResults"
+        double3 xformOp:translate = (-175, 0, 0)
+        double3 xformOp:rotateXYZ = (0, 0, 0)
+        double3 xformOp:scale     = (1, 1, 1)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+
+        def "CapsuleMesh" (
+            prepend references = @./capsule.usda@
+        )
         {
-            over "VDB" (
-                active = false
-            )
-            {
-            }
-
-            over "KillBoxBack"
-            {
-                token visibility = "invisible"
-            }
-
-            over "KillBoxFloor"
-            {
-                token visibility = "invisible"
-            }
-
-            over "AllocateBox"
-            {
-                token visibility = "invisible"
-            }
-
-            over "SDFDebug" (
-                active = false
-            )
-            {
-            }
-
-            over "SliderBounds"
-            {
-            }
-
-            over "FlowLineProbes"
-            {
-                token visibility = "invisible"
-            }
-
-            over "flowRender"
-            {
-                over "rayMarch"
-                {
-                    float colormapXMax = 120
-                    float colormapXMin = 0
-                }
-            }
-
-            over "flowOffscreen"
-            {
-                over "shadow"
-                {
-                    float colormapXMax = 120
-                    float colormapXMin = 0
-                }
-            }
-
-            over "flowSimulate"
-            {
-                bool forceClear = 1
-                bool forceDisableEmitters = 1
-                bool forceSimulate = 0
-            }
         }
     }
 
-    over "IndeX" (
-        active = false
-    )
+    # ---- Re-entry camera. Pure side view for Step 1: eye at world -Y,
+    # looking in +Y direction at origin. Camera local -Z points to world +Y,
+    # which needs rotX(+90°) starting from the USD default pose.
+    def Camera "ReentryCam"
     {
+        float2 clippingRange      = (1, 100000)
+        float  focalLength        = 35
+        float  focusDistance      = 1200
+        float  fStop              = 0
+        float  horizontalAperture = 40
+        float  verticalAperture   = 22.5
+
+        double3 xformOp:translate = (0, -1200, 100)
+        double3 xformOp:rotateXYZ = (90, 0, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
     }
 
-    over "Streamlines" (
-        active = false
-    )
+    # ---- Single fill light so the capsule is readable against black. ----
+    def DistantLight "SunRim"
     {
-    }
-
-    over "Control"
-    {
-        uniform string omni:rtwt:service:camera = "/World/InteractiveCams/demoCam01"
+        color3f inputs:color      = (1.0, 0.95, 0.80)
+        float   inputs:intensity  = 3000
+        float   inputs:angle      = 2
+        double3 xformOp:rotateXYZ = (-20, 0, 30)
+        uniform token[] xformOpOrder = ["xformOp:rotateXYZ"]
     }
 }
